@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>伊中中詩詞小達人</title>
+    <style>
+        :root { --primary: #5d4037; --bg: #f5f5dc; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; color: var(--primary); }
+        .page { display: none; width: 100%; max-width: 500px; text-align: center; padding: 20px; box-sizing: border-box; }
+        .active { display: block; }
+        
+        h1 { color: #8d6e63; font-size: 2.5rem; margin-bottom: 50px; }
+        button { background: #8d6e63; color: white; border: none; padding: 15px 30px; font-size: 1.2rem; border-radius: 25px; cursor: pointer; margin: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: 0.3s; }
+        button:hover { background: #5d4037; }
+
+        /* 背誦頁樣式 */
+        #display-area { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 30px 0; min-height: 100px; }
+        .slot { width: 40px; height: 40px; border-bottom: 3px solid #8d6e63; font-size: 1.5rem; font-weight: bold; line-height: 40px; }
+        
+        #marquee-container { width: 100%; overflow: hidden; background: #efebe9; padding: 20px 0; position: relative; border-radius: 10px; margin-top: 50px; }
+        #marquee { display: flex; white-space: nowrap; animation: move 20s linear infinite; }
+        #marquee span { display: inline-block; padding: 10px 20px; font-size: 1.8rem; cursor: pointer; background: white; margin: 0 10px; border-radius: 5px; border: 1px solid #d7ccc8; }
+        
+        @keyframes move { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+        #timer { font-size: 1.2rem; margin-top: 10px; color: #666; }
+    </style>
+</head>
+<body>
+
+    <div id="page1" class="page active">
+        <h1 style="margin-top: 100px;">伊中中<br>詩詞小達人</h1>
+        <button onclick="showPage('page2')">按鍵進入</button>
+    </div>
+
+    <div id="page2" class="page">
+        <h2>請選擇詩詞</h2>
+        <div id="poem-list"></div>
+        <button onclick="showPage('page1')" style="background:#ccc; color:#333;">返回</button>
+    </div>
+
+    <div id="page3" class="page">
+        <h2 id="current-title"></h2>
+        <div id="timer">時間: 00:00</div>
+        <div id="display-area"></div>
+        <div id="marquee-container">
+            <div id="marquee" onclick="handlePick(event)"></div>
+        </div>
+        <p>提示：點擊下方游動的單字來填空</p>
+        <button onclick="showPage('page2')" style="margin-top:30px;">放棄返回</button>
+    </div>
+
+    <script>
+        const poems = [
+            { title: "黃鶴樓送孟浩然之廣陵", content: "故人西辭黃鶴樓煙花三月下揚州孤帆遠影碧空盡惟見長江天際流" },
+            { title: "江雪", content: "千山鳥飛絕萬徑人蹤滅孤舟蓑笠翁獨釣寒江雪" },
+            { title: "早發白帝城", content: "朝辭白帝彩雲間千里江陵一日還兩岸猿聲啼不住輕舟已過萬重山" },
+            { title: "相思", content: "紅豆生南國春來發幾枝願君多采擷此物最相思" },
+            { title: "獨坐敬亭山", content: "眾鳥高飛盡孤雲獨去閒相看兩不厭只有敬亭山" },
+            { title: "登樂遊原", content: "向晚意不適驅車登古原夕陽無限好只是近黃昏" },
+            { title: "江南逢李龜年", content: "岐王宅裡尋常見崔九堂前幾度聞正是江南好風景落花時節又逢君" },
+            { title: "夜雨寄北", content: "君問歸期未有期巴山夜雨漲秋池何當共翦西窗燭卻話巴山夜雨時" },
+            { title: "嫦娥", content: "雲母屏風燭影深長河漸落曉星沈嫦娥應悔偷靈藥碧海青天夜夜心" },
+            { title: "回鄉偶書", content: "少小離家老大回鄉音無改鬢毛催兒童相見不相識笑問客從何處來" }
+        ];
+
+        let currentPoem = null;
+        let currentIndex = 0;
+        let startTime;
+        let timerInterval;
+
+        // 初始化首頁清單
+        const listDiv = document.getElementById('poem-list');
+        poems.forEach((p, index) => {
+            const btn = document.createElement('button');
+            btn.innerText = p.title;
+            btn.onclick = () => startGame(index);
+            listDiv.appendChild(btn);
+        });
+
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id !== 'page3') clearInterval(timerInterval);
+        }
+
+        function startGame(index) {
+            currentPoem = poems[index];
+            currentIndex = 0;
+            document.getElementById('current-title').innerText = currentPoem.title;
+            
+            // 建立空格
+            const display = document.getElementById('display-area');
+            display.innerHTML = '';
+            for(let i=0; i<currentPoem.content.length; i++) {
+                const div = document.createElement('div');
+                div.className = 'slot';
+                div.id = 'slot-' + i;
+                display.appendChild(div);
+            }
+
+            updateMarquee();
+            showPage('page3');
+            
+            // 計時器
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const now = Date.now();
+            const diff = Math.floor((now - startTime) / 1000);
+            const m = String(Math.floor(diff / 60)).padStart(2, '0');
+            const s = String(diff % 60).padStart(2, '0');
+            document.getElementById('timer').innerText = `時間: ${m}:${s}`;
+        }
+
+        function updateMarquee() {
+            const marquee = document.getElementById('marquee');
+            const chars = currentPoem.content.split('');
+            // 隨機打亂文字順序作為走馬燈
+            const shuffled = [...chars].sort(() => Math.random() - 0.5);
+            marquee.innerHTML = shuffled.map(c => `<span>${c}</span>`).join('');
+        }
+
+        function handlePick(e) {
+            if(e.target.tagName === 'SPAN') {
+                const pickedChar = e.target.innerText;
+                const targetChar = currentPoem.content[currentIndex];
+
+                if(pickedChar === targetChar) {
+                    document.getElementById('slot-' + currentIndex).innerText = pickedChar;
+                    currentIndex++;
+                    // 如果答對了，移除該選項並刷新走馬燈(增加遊戲感)
+                    e.target.style.visibility = 'hidden';
+                    
+                    if(currentIndex === currentPoem.content.length) {
+                        const finalTime = document.getElementById('timer').innerText;
+                        clearInterval(timerInterval);
+                        alert(`太棒了！你完成了《${currentPoem.title}》\n${finalTime}\n繼續加油，你是詩詞小達人！`);
+                        showPage('page2');
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
